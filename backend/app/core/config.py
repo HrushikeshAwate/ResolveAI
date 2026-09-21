@@ -5,6 +5,10 @@ class Settings(BaseSettings):
     app_name: str = "ResolveAI"
     app_env: str = "development"
 
+    jwt_secret_key: str
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+
     postgres_host: str
     postgres_port: int = 5432
     postgres_db: str
