@@ -4,3 +4,16 @@ __pycache__/
 venv/
 .pytest_cache/
 .mypy_cache/
+
+# Environment
+.env
+.env.*
+
+# Local document storage
+storage/
+
+# Local test files
+auto_test.txt
+chroma_test.txt
+test.txt
+test_documents/

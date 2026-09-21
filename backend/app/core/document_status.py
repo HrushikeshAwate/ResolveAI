@@ -1,0 +1,5 @@
+UPLOADED = "uploaded"
+PROCESSING = "processing"
+INDEXED = "indexed"
+READY = "ready"
+FAILED = "failed"

@@ -32,6 +32,11 @@ class Document(Base):
         nullable=False,
     )
 
+    stored_filename: Mapped[str] = mapped_column(
+    String(255),
+    nullable=False,
+    )
+
     file_type: Mapped[str] = mapped_column(
         String(100),
         nullable=False,

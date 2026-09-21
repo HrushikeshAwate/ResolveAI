@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     postgres_user: str
     postgres_password: str
 
+    document_storage_path: str = "storage/documents"
+
+    chroma_storage_path: str = "storage/chroma"
+
+    rag_distance_threshold: float = 0.9
+
     model_config = SettingsConfigDict(
         env_file="../.env",
         env_file_encoding="utf-8",
