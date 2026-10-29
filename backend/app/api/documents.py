@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.db.dependencies import get_db
 from app.models.user import User
+from app.models.document import Document
 from app.schemas.document import DocumentResponse
 from app.services.document_processor import process_document
 from app.services.document_service import upload_document
@@ -13,6 +14,22 @@ router = APIRouter(
     prefix="/documents",
     tags=["Documents"],
 )
+
+
+@router.get("", response_model=list[DocumentResponse])
+def list_documents_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return (
+        db.query(Document)
+        .filter(
+            Document.user_id == current_user.id,
+            Document.organization_id == current_user.organization_id,
+        )
+        .order_by(Document.created_at.desc())
+        .all()
+    )
 
 
 @router.post(

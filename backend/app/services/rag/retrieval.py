@@ -26,9 +26,14 @@ def _format_results(result: dict) -> list[dict]:
                 "document_id": metadata["document_id"],
                 "organization_id": metadata["organization_id"],
                 "chunk_index": metadata["chunk_index"],
+                "filename": metadata.get("filename"),
                 "content": document,
                 "distance": distance,
-                "citation": f"document:{metadata['document_id']}#chunk:{metadata['chunk_index']}",
+                "citation": (
+                    f"{metadata['filename']}#chunk:{metadata['chunk_index']}"
+                    if metadata.get("filename")
+                    else f"document:{metadata['document_id']}#chunk:{metadata['chunk_index']}"
+                ),
             }
         )
 

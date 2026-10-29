@@ -46,6 +46,7 @@ def process_document(
             document_id=document.id,
             organization_id=document.organization_id,
             chunks=chunks,
+            filename=document.filename,
         )
 
         processing.chunk_count = len(chunks)

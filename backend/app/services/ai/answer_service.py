@@ -6,6 +6,19 @@ def generate_grounded_answer(
     retrieved_chunks: list[dict],
     conversation_history: list[dict] | None = None,
 ) -> str:
+    if not retrieved_chunks:
+        return "I couldn't find supporting content in the uploaded documents for that question. Try a more specific question or upload a relevant document."
+
+    # The local fallback is deliberately labeled: it quotes retrieved material
+    # rather than pretending to be a generated AI answer.
+    from app.core.config import settings
+    if settings.demo_mode and not settings.gemini_api_key:
+        excerpts = "\n\n".join(
+            f"[{chunk['citation']}] {chunk['content'][:500]}"
+            for chunk in retrieved_chunks[:3]
+        )
+        return f"Local retrieval result (Gemini is not configured):\n\n{excerpts}"
+
     context_parts = []
 
     for chunk in retrieved_chunks:

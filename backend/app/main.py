@@ -1,4 +1,10 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
+from app.db.base import Base
+from app.db.session import engine
+import app.models  # Register all SQLAlchemy models before local table creation.
 
 from app.api.auth import router as auth_router
 from app.api.documents import router as documents_router
@@ -10,6 +16,17 @@ app = FastAPI(
     description="Backend API for the ResolveAI AI workspace",
     version="0.1.0",
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+if settings.demo_mode:
+    Base.metadata.create_all(bind=engine)
 
 app.include_router(auth_router)
 app.include_router(documents_router)

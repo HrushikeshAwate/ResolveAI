@@ -21,6 +21,7 @@ def test_format_results_with_citation():
                     "document_id": 10,
                     "organization_id": 2,
                     "chunk_index": 3,
+                    "filename": "architecture.md",
                 }
             ]
         ],
@@ -35,11 +36,12 @@ def test_format_results_with_citation():
     assert formatted[0]["document_id"] == 10
     assert formatted[0]["organization_id"] == 2
     assert formatted[0]["chunk_index"] == 3
+    assert formatted[0]["filename"] == "architecture.md"
     assert formatted[0]["content"] == (
         "ResolveAI stores document chunks in ChromaDB."
     )
     assert formatted[0]["distance"] == 0.4
-    assert formatted[0]["citation"] == "document:10#chunk:3"
+    assert formatted[0]["citation"] == "architecture.md#chunk:3"
 
 
 def test_document_retrieval_isolation():

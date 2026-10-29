@@ -111,6 +111,7 @@ def generate_assistant_response(
         {
             "citation": chunk["citation"],
             "document_id": chunk["document_id"],
+            "filename": chunk["filename"],
             "chunk_index": chunk["chunk_index"],
             "distance": chunk["distance"],
         }

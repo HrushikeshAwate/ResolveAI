@@ -11,6 +11,12 @@ venv/
 .pytest_cache/
 .mypy_cache/
 
+# Local databases and document/vector storage
+*.db
+*.sqlite
+*.sqlite3
+storage/
+
 # Node
 node_modules/
 dist/
