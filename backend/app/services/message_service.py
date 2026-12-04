@@ -5,7 +5,7 @@ from app.models.conversation import Conversation
 from app.models.message import Message
 from app.models.user import User
 from app.services.ai.answer_service import generate_grounded_answer
-from app.services.rag.retrieval import retrieve_for_organization
+from app.services.rag.retrieval import retrieve_for_documents
 
 
 def get_user_conversation(
@@ -38,6 +38,8 @@ def create_user_message(
     current_user: User,
     content: str,
 ) -> Message:
+    if not conversation.title or conversation.title == "New chat":
+        conversation.title = content[:64]
     message = Message(
         conversation_id=conversation.id,
         user_id=current_user.id,
@@ -95,9 +97,10 @@ def generate_assistant_response(
         for message in previous_messages
     ]
 
-    retrieved_chunks = retrieve_for_organization(
+    retrieved_chunks = retrieve_for_documents(
         query=question,
         organization_id=current_user.organization_id,
+        document_ids=conversation.document_ids or [],
         n_results=5,
     )
 

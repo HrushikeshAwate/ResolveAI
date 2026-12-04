@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 
 from app.core.config import settings
 from app.db.base import Base
@@ -27,6 +28,9 @@ app.add_middleware(
 
 if settings.demo_mode:
     Base.metadata.create_all(bind=engine)
+    if "document_ids" not in {column["name"] for column in inspect(engine).get_columns("conversations")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE conversations ADD COLUMN document_ids JSON NOT NULL DEFAULT '[]'"))
 
 app.include_router(auth_router)
 app.include_router(documents_router)

@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     rag_distance_threshold: float = 0.9
 
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_ms: int = 120000
     
     model_config = SettingsConfigDict(
         env_file="../.env",

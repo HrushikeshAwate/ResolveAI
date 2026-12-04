@@ -1,4 +1,16 @@
+import logging
+
 from app.services.ai.gemini_service import generate_response
+
+logger = logging.getLogger(__name__)
+
+
+def _local_retrieval_answer(retrieved_chunks: list[dict], reason: str) -> str:
+    excerpts = "\n\n".join(
+        f"[{chunk['citation']}] {chunk['content'][:500]}"
+        for chunk in retrieved_chunks[:3]
+    )
+    return f"Local retrieval result ({reason}):\n\n{excerpts}"
 
 
 def generate_grounded_answer(
@@ -13,11 +25,7 @@ def generate_grounded_answer(
     # rather than pretending to be a generated AI answer.
     from app.core.config import settings
     if settings.demo_mode and not settings.gemini_api_key:
-        excerpts = "\n\n".join(
-            f"[{chunk['citation']}] {chunk['content'][:500]}"
-            for chunk in retrieved_chunks[:3]
-        )
-        return f"Local retrieval result (Gemini is not configured):\n\n{excerpts}"
+        return _local_retrieval_answer(retrieved_chunks, "Gemini is not configured")
 
     context_parts = []
 
@@ -87,4 +95,11 @@ CURRENT USER QUESTION:
 {question}
 """
 
-    return generate_response(prompt)
+    try:
+        return generate_response(prompt)
+    except RuntimeError as exc:
+        logger.warning("Gemini generation failed; returning retrieved excerpts: %s", exc)
+        return _local_retrieval_answer(
+            retrieved_chunks,
+            "Gemini is unavailable; showing matching document excerpts",
+        )

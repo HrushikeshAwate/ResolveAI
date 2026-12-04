@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 13, "column": 0}, "map": {"version":3,"sources":["file:///Users/temp/Desktop/PS3/ResolveAI/frontend/app/favicon.ico.mjs%20(structured%20image%20object)"],"sourcesContent":["import src from \"IMAGE\";\nexport default { src, width: 256, height: 256 }\n"],"names":["src","width","height"],"mappings":";;;;AAAA;;uCACe;IAAEA,KAAAA,mIAAG;IAAEC,OAAO;IAAKC,QAAQ;AAAI"}},
+    {"offset": {"line": 28, "column": 0}, "map": {"version":3,"sources":["file:///Users/temp/Desktop/PS3/ResolveAI/frontend/app/page.tsx"],"sourcesContent":["import Link from \"next/link\";\n\nexport default function Home() {\n  return (\n    <main className=\"min-h-screen bg-slate-950 text-white flex items-center justify-center\">\n      <div className=\"text-center\">\n        <h1 className=\"text-5xl font-bold tracking-tight\">\n          ResolveAI\n        </h1>\n\n        <p className=\"mt-4 text-lg text-slate-400\">\n          Intelligent document analysis and AI-powered resolution\n        </p>\n\n        <Link href=\"/register\" className=\"mt-8 inline-block rounded-lg bg-blue-600 px-6 py-3 font-medium transition hover:bg-blue-500\">\n          Get Started\n        </Link>\n      </div>\n    </main>\n  );\n}\n"],"names":["Home","className","href"],"mappings":";;;;;AAAA;;;AAEe,SAASA;IACtB,qBACE,8OAAC;QAAKC,WAAU;kBACd,cAAA,8OAAC;YAAIA,WAAU;;8BACb,8OAAC;oBAAGA,WAAU;8BAAoC;;;;;;8BAIlD,8OAAC;oBAAEA,WAAU;8BAA8B;;;;;;8BAI3C,8OAAC,0LAAI;oBAACC,MAAK;oBAAYD,WAAU;8BAA8F;;;;;;;;;;;;;;;;;AAMvI"}}]
+}

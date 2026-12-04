@@ -1,0 +1,528 @@
+\documentclass[12pt,a4paper]{report}
+
+% ResolveAI project report. Compile with: pdflatex PROJECT_REPORT.tex
+% The cover page fields below are intentionally easy to replace.
+\usepackage[a4paper,margin=1in,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{float}
+
+\definecolor{forest}{HTML}{173B35}
+\definecolor{lime}{HTML}{B7D957}
+\definecolor{pale}{HTML}{F2F5EF}
+\definecolor{ink}{HTML}{263238}
+\definecolor{codebg}{HTML}{F5F7F8}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=forest,
+  urlcolor=forest,
+  citecolor=forest,
+  pdftitle={ResolveAI: Engineering Knowledge Assistant},
+  pdfsubject={Final-year project report}
+}
+\renewcommand{\familydefault}{\sfdefault}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.2em,topsep=0.3em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{forest}{ResolveAI Project Report}}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{lime}\leaders\hrule height \headrulewidth\hfill}}
+
+\lstdefinestyle{reportcode}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  keywordstyle=\color{forest}\bfseries,
+  commentstyle=\color{black!55}\itshape
+}
+\lstset{style=reportcode}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\field}[1]{\textcolor{black!65}{#1}}
+\newcommand{\placeholder}[1]{\textcolor{forest}{\textbf{[#1]}}}
+
+\begin{document}
+
+% -----------------------------------------------------------------------------
+% COVER PAGE follows the supplied COEP report layout.
+% -----------------------------------------------------------------------------
+\begin{titlepage}
+  \centering\rmfamily
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[line width=0.8pt] ([xshift=0.35in,yshift=-0.35in]current page.north west)
+      rectangle ([xshift=-0.35in,yshift=0.35in]current page.south east);
+  \end{tikzpicture}
+  \vspace*{0.9cm}
+  \includegraphics[width=3.0cm,height=3.2cm,keepaspectratio]{COEPlogo.png}\\[0.9cm]
+  {\Large\bfseries COEP Technological University}\\[0.28cm]
+  {\large\bfseries Department of Instrumentation and Control Engineering}\\[1.65cm]
+  {\large\bfseries PROJECT REPORT}\\[0.25cm]
+  {\LARGE\bfseries ResolveAI: Engineering Knowledge Assistant}\\[0.35cm]
+  {\large Document-Grounded Question Answering with Retrieval-Augmented Generation}\\[1.75cm]
+  {\large\bfseries Submitted by}\\[0.3cm]
+  {\large Hrushikesh Awate}\\[-0.02cm]
+  {\large Roll No.: 612309007}\\[0.2cm]
+  {\large Keith Messiach}\\[-0.02cm]
+  {\large Roll No.: 612309037}\\[1.75cm]
+  {\large\bfseries Faculty Advisor}\\[0.25cm]
+  {\large Prof. P.D. Shendge}\\[1.9cm]
+  {\large 2026}
+\end{titlepage}
+
+\pagenumbering{roman}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+Engineering teams use specifications, runbooks, design documents, and presentations to capture important operational knowledge. Finding a precise answer across a collection of files can be time-consuming, while an answer from a general-purpose language model may be difficult to verify when its evidence is unclear. ResolveAI is a web-based engineering knowledge assistant that lets users upload technical documents, ask questions in conversations, and inspect citations to the retrieved source material.
+
+The application combines a React and TypeScript browser interface with a FastAPI backend. Authenticated users upload PDF, TXT, DOCX, or PPTX files. The backend extracts machine-readable text, splits it into overlapping chunks, and indexes those chunks with document and organization metadata. A conversation maintains an explicit selection of documents; retrieval is constrained to that selection and returns up to five relevant chunks. If configured, Google Gemini generates a concise response using the retrieved context and conversation history. In local demo mode, a clearly labeled excerpt-based response is available when Gemini is not configured or is unavailable. SQLAlchemy models persist users, organizations, documents, processing records, conversations, and messages. SQLite and local lexical retrieval support a simple demonstration setup, while configuration also provides PostgreSQL and ChromaDB-backed retrieval.
+
+The report documents the implemented workflows, architecture, data model, security boundaries, API surface, and areas for continued development. The current implementation provides a foundation for document-grounded assistance; OCR, shared organization membership, richer document navigation, and empirical evaluation remain future work.
+
+\textbf{Keywords:} document question answering, retrieval-augmented generation, information retrieval, FastAPI, React, citations
+
+\tableofcontents
+\listoftables
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Introduction}
+\section{Background}
+Technical knowledge is often distributed across files rather than held in one searchable source. A person answering an engineering question may need to open several documents, search for terminology, compare passages, and communicate where the answer came from. ResolveAI brings document upload, question answering, and source references into one browser-based workspace.
+
+The system combines conventional application features---authentication, persistence, APIs, and a web interface---with document processing, retrieval, and optional language-model generation. Its core design principle is to answer within a bounded evidence set and make that evidence visible through citations.
+
+\section{Problem Statement}
+As a technical document collection grows, manual search can become inefficient. General AI responses can also be unsuitable for engineering work when they are not grounded in supplied documents or do not make their supporting sources inspectable. The project addresses this problem with an authenticated document workspace, per-conversation source selection, retrieval over the selected files, and filename-and-chunk citations.
+
+\section{Aim and Objectives}
+\textbf{Aim.} To develop a web application that helps users ask questions about engineering documents and receive responses grounded in a user-selected document set.
+
+The project objectives are:
+\begin{enumerate}
+  \item Provide account registration, sign-in, session restoration, and sign-out.
+  \item Accept and validate common technical document formats.
+  \item Extract text and divide it into overlapping units suitable for retrieval.
+  \item Persist user, organization, document, conversation, and message data.
+  \item Allow users to associate a document selection with each conversation.
+  \item Restrict retrieval to the active organization and selected documents.
+  \item Generate grounded responses through Gemini when configured.
+  \item Provide an explicitly labeled local retrieval fallback for demonstrations.
+  \item Attach source filename and chunk references to answers.
+\end{enumerate}
+
+\section{Scope}
+Implemented scope includes registration and login, Argon2 password hashing, signed expiring JWT bearer tokens, document upload and processing status, PDF/TXT/DOCX/PPTX text extraction, overlapping character-based chunking, conversation history, per-chat document selection, scoped retrieval, optional Gemini response generation, and a labeled local excerpt fallback.
+
+The repository does not demonstrate organization invitations or membership management, administrative role workflows, document deletion and re-indexing controls, password reset, multi-factor authentication, OCR, production deployment, a security audit, quantitative retrieval benchmarks, or a user study. These limits are important when interpreting the system as a project prototype.
+
+\section{Intended Users and Workflow}
+The intended user is an engineer, student, or technical team member with reference documents who needs focused answers grounded in those sources. A typical interaction proceeds as follows:
+\begin{enumerate}
+  \item Register or sign in.
+  \item Upload a supported technical document.
+  \item Allow background processing to extract, chunk, and index its text.
+  \item Create a conversation and select the documents it may use.
+  \item Ask a question; the backend retrieves relevant chunks within the selected scope.
+  \item Review the response and its source citations. When model generation is unavailable in demo mode, review the labeled retrieved excerpts.
+\end{enumerate}
+
+\chapter{Requirements and Design}
+\section{Functional Requirements}
+\begin{table}[H]
+\centering\small
+\caption{Functional requirements and corresponding implementation}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+ID & Requirement & Implementation \\
+\midrule
+FR-01 & Register a user & \texttt{POST /auth/register}; creates a user and initial organization. \\
+FR-02 & Authenticate a user & \texttt{POST /auth/login}; verifies password and returns a bearer token. \\
+FR-03 & Validate a session & \texttt{GET /auth/me}; resolves the user from the token. \\
+FR-04 & Upload a document & \texttt{POST /documents/upload}; validates supported type and a 10 MiB maximum. \\
+FR-05 & List user documents & \texttt{GET /documents}; filters records to the authenticated user and organization. \\
+FR-06 & Process uploaded content & Background processing extracts, chunks, and indexes text. \\
+FR-07 & Create and list chats & \texttt{POST /conversations}, \texttt{GET /conversations}. \\
+FR-08 & Select chat documents & \texttt{PUT /conversations/\{id\}/documents}; validates ownership. \\
+FR-09 & Send a chat message & \texttt{POST /conversations/\{id\}/messages}. \\
+FR-10 & Read chat history & \texttt{GET /conversations/\{id\}/messages}. \\
+FR-11 & Restrict retrieval & Retrieval filters by organization and selected document IDs. \\
+FR-12 & Cite evidence & Citations include the source filename and chunk index. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Non-Functional Requirements}
+\begin{itemize}
+  \item \textbf{Usability:} a browser interface exposes account access, upload, chat selection, and question entry.
+  \item \textbf{Modularity:} API routes, services, models, schemas, processing, retrieval, and generation reside in separate backend modules.
+  \item \textbf{Traceability:} retrieved chunks retain metadata used to present source citations.
+  \item \textbf{Demonstrability:} SQLite and local lexical retrieval permit a local demonstration without PostgreSQL, ChromaDB, or Gemini credentials.
+  \item \textbf{Configurability:} settings support a configured database, ChromaDB retrieval, and Gemini model/API key.
+  \item \textbf{Data isolation:} access checks use authenticated identity, organization scope, and conversation-level document selection.
+\end{itemize}
+
+\section{Design Rationale}
+The project separates ingestion from question answering. Uploading a file establishes a document record and starts processing; subsequent chats refer to indexed document identifiers. This allows one document to be used in multiple conversations while each conversation declares its own retrieval scope. The generation service receives retrieved passages rather than searching the full corpus itself, making the application's evidence boundary explicit.
+
+\section{Project Methodology}
+The work is organized as an incremental software engineering process. First, the application requirements are expressed as user-visible workflows: account access, document upload, conversation management, and grounded question answering. Next, the data model and service boundaries are established so that each workflow can be implemented independently. The backend implements authentication and persistence, then document processing and retrieval, and finally conversation responses. The frontend connects these capabilities through authenticated API calls and presents processing state, conversation messages, and citations.
+
+The design favors a working local demonstration path. This means the application can be exercised without external database, vector store, or language-model credentials. Configurable services support a richer deployment path when their environment settings are supplied. This arrangement is useful during development because the major application flow can be demonstrated independently from optional hosted services.
+
+The verification approach represented in the repository includes focused backend tests and a frontend production-build command. Backend tests exercise account and access workflows as well as selected retrieval and citation behavior. The report describes the test coverage present in the project rather than assigning quality scores to the system. A future evaluation can add a curated question set, relevance judgements, groundedness review, and timing measurements.
+
+\section{Related Technical Concepts}
+\subsection{Information retrieval}
+Information retrieval ranks a collection of candidate passages according to their likely relevance to a query. A lexical method represents text using terms and favors passages that share terms with the question. It is relatively simple to run locally and is easy to inspect, but it may fail when the same idea is expressed using different words. Embedding retrieval maps text into a numerical vector space and uses vector distance to find passages that are semantically related, even when wording differs. ResolveAI supports a local lexical path and a configurable ChromaDB path using sentence-transformer embeddings.
+
+\subsection{Retrieval-Augmented Generation}
+Retrieval-Augmented Generation (RAG) combines a retrieval stage with a language-model generation stage. The retriever identifies passages that may answer the user's question; the generator receives those passages as context and composes a response. This separation makes it possible to constrain the information available to the model and to retain references to the evidence. ResolveAI's message service retrieves from documents selected for the active conversation and passes the resulting context to the answer service.
+
+\subsection{Evidence and citations}
+A response is more useful for technical work when its supporting material can be inspected. ResolveAI attaches a citation containing a filename and chunk index to each retrieved result. The citations are persisted with the assistant message, allowing the user interface to present provenance alongside the answer. Chunk-level references identify the indexed passage; page and slide locations would require additional location metadata during extraction and indexing.
+
+\section{Assumptions and Constraints}
+The current workflow assumes that users upload files containing extractable text and that each account initially belongs to the organization created at registration. It assumes a supported MIME type and extension, and limits each upload to 10 MiB. For a generated response, the deployment must also provide a working Gemini credential and access to the configured model. If these conditions are not met in demo mode, retrieved text excerpts remain available. The project is implemented as a web application with a Python API and a TypeScript client; the repository does not include a mobile client.
+
+\chapter{System Architecture}
+\section{Architecture Overview}
+Figure~\ref{fig:architecture} shows the main runtime components and their relationships.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  client/.style={draw=blue!55!black,rounded corners=3pt,fill=blue!6,align=center,text width=2.55cm,minimum height=0.9cm,font=\small},
+  service/.style={draw=forest,rounded corners=3pt,fill=green!7,align=center,text width=2.55cm,minimum height=0.9cm,font=\small},
+  store/.style={draw=orange!65!black,cylinder,shape border rotate=90,aspect=0.25,fill=orange!10,align=center,text width=2.35cm,minimum height=0.95cm,font=\small},
+  external/.style={draw=violet!65!black,rounded corners=3pt,fill=violet!7,align=center,text width=2.45cm,minimum height=0.9cm,font=\small},
+  flow/.style={-{Stealth[length=2.2mm]},draw=forest,thick},
+  exchange/.style={<->,draw=blue!55!black,thick}
+]
+% Client and API exchange requests and responses on the same connection.
+\node[client]   (user) at (0,3.2) {User};
+\node[client]   (ui) at (3.5,3.2) {React + TypeScript\\web frontend};
+\node[service]  (api) at (7,3.2) {FastAPI\\application API};
+\node[store]    (db) at (10.8,3.2) {SQL database\\accounts, chats, messages};
+
+% Document ingestion path.
+\node[service] (proc) at (3.5,0.7) {Document processing};
+\node[service] (extract) at (7,0.7) {Text extraction\\and chunking};
+\node[store] (index) at (10.8,0.7) {Search index\\lexical or ChromaDB};
+
+% Question answering path.
+\node[service] (retrieval) at (10.8,-1.8) {Scoped retrieval\\selected documents};
+\node[service] (answer) at (7,-1.8) {Answer service\\grounded response + citations};
+\node[external] (gemini) at (3.5,-1.8) {Gemini API\\optional generation};
+
+\draw[flow] (user)--(ui);
+\draw[exchange] (ui)--node[above,font=\scriptsize,align=center]{API requests\\and responses}(api);
+\draw[flow] (api)--(db);
+\draw[flow] (api.south west) to[out=225,in=90] (proc.north);
+\draw[flow] (proc)--(extract);
+\draw[flow] (extract)--(index);
+\draw[flow] (index.south)--(retrieval.north);
+\draw[flow] (api.south east) -- ++(0.45,-0.45) -- (13,2.3) |- (retrieval.east);
+\draw[flow] (retrieval)--(answer);
+\draw[exchange] (answer)--node[above,font=\scriptsize,align=center]{prompt /\\generated text}(gemini);
+
+\node[font=\scriptsize,align=center,text=forest] at (7,-3.0)
+  {When Gemini is unavailable in demo mode, the answer service uses labeled retrieved excerpts.};
+\node[font=\scriptsize,align=center] at (7,-3.55)
+  {\textcolor{blue!55!black}{Client} \quad \textcolor{forest}{Application service} \quad
+   \textcolor{orange!65!black}{Data store} \quad \textcolor{violet!65!black}{External model}};
+\end{tikzpicture}
+\caption{ResolveAI architecture grouped into the client interface, document-ingestion path, and question-answering path. The frontend and API exchange requests and responses; the API returns answer text and citation metadata to the frontend. Node colors distinguish client, application services, data stores, and the external model.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Frontend}
+The frontend is a React application written in TypeScript and built with Vite. It presents registration and login, restores a token-backed session, shows the workspace and document list, supports multiple conversations, allows document selection per conversation, and renders messages with citations. The bearer token is stored in browser \texttt{localStorage} and sent in the HTTP \texttt{Authorization} header. Sign-out clears the browser-side token and user-specific frontend state.
+
+\section{Backend API and Services}
+FastAPI exposes authenticated routes and delegates business operations to service modules. Authentication dependencies resolve the current user. Document, conversation, and message services coordinate persistence and processing. Separate modules handle extraction, chunking, retrieval, vector storage, and answer generation. This separation keeps route handlers focused on HTTP concerns and lets the same service logic be invoked from different parts of the application.
+
+\section{Persistence and Retrieval Stores}
+SQLAlchemy models represent users, organizations, documents, processing records, conversations, and messages. SQLite is the default database in demo mode; configuration supports PostgreSQL. Alembic migrations capture schema evolution, including stored filenames and conversation document scope.
+
+In the local demonstration path, chunk records are persisted in a JSON-backed lexical collection. With demo mode disabled, the vector service uses a persistent ChromaDB collection and a Sentence Transformers embedding function based on \texttt{all-MiniLM-L6-v2}. The chosen backend is configuration-dependent.
+
+\chapter{Data Model and Processing}
+\section{Core Entities}
+\begin{table}[H]
+\centering\small
+\caption{Principal persisted entities}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+Entity & Representative fields & Purpose \\
+\midrule
+Organization & \texttt{id}, \texttt{name}, \texttt{created\_at} & Tenant boundary associated with users and content. \\
+User & \texttt{id}, \texttt{organization\_id}, \texttt{email}, \texttt{password\_hash}, \texttt{role} & Account identity and authentication record. \\
+Document & \texttt{id}, user/org IDs, original and stored filename, type, size, status & Uploaded file metadata and processing state. \\
+DocumentProcessing & document/user IDs, status, chunk count, timestamps, error & Processing outcome and diagnostic record. \\
+Conversation & user/org IDs, title, \texttt{document\_ids} & Chat ownership and selected retrieval scope. \\
+Message & conversation/user/org IDs, role, content, citations & User/assistant exchange and answer evidence. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+Each new registration currently creates a new organization. The repository does not include a user-facing workflow for inviting members into an existing organization.
+
+\section{Upload and Validation}
+The upload service checks that a filename is present, validates the extension and MIME type, enforces a 10 MiB size limit, and stores the file under a UUID-based name. The original filename remains in document metadata and is used for citation display. Supported formats are PDF (\texttt{.pdf}), plain text (\texttt{.txt}), Word Open XML (\texttt{.docx}), and PowerPoint Open XML (\texttt{.pptx}).
+
+\section{Text Extraction}
+The extraction layer reads PDF pages using \texttt{pypdf}, decodes TXT files as UTF-8, reads DOCX paragraphs using \texttt{python-docx}, and reads slide text using \texttt{python-pptx}. These methods operate on machine-readable text. OCR for scanned PDFs and image content is not implemented, so image-only material may not contribute searchable text.
+
+\section{Chunking and Indexing}
+Extracted whitespace is normalized and text is split into chunks of approximately 1,000 characters with 150 characters of overlap. Overlap preserves some context near chunk boundaries. Each chunk is indexed with document ID, organization ID, chunk index, and optional filename. During processing, document and processing records move through states such as \texttt{uploaded}, \texttt{processing}, \texttt{indexed}, and \texttt{failed}; the processing record captures chunk count, timestamps, and an error message on failure.
+
+\section{Ingestion Sequence}
+\begin{enumerate}
+  \item The API validates the incoming file and creates the stored file and metadata record.
+  \item A background task creates a processing record and marks the document as processing.
+  \item The document processor selects an extractor according to the stored file type.
+  \item The extracted text is chunked and passed to the configured retrieval store with metadata.
+  \item On success, processing and document states become indexed and the chunk count is recorded; exceptions mark the records failed.
+\end{enumerate}
+
+\section{Use-Case Descriptions}
+\subsection{Upload a document}
+\textbf{Primary actor:} authenticated user. The user selects a supported file from the browser and submits it to the document upload endpoint. The API validates the metadata and file size, stores a uniquely named copy, and creates the document record. The frontend can then show the document and its current processing status. The processing service extracts text, chunks it, and writes the chunks to the configured index. On completion, the document status indicates whether it is indexed or failed.
+
+\subsection{Create a scoped conversation}
+\textbf{Primary actor:} authenticated user. The user creates a conversation and chooses documents available to that account. The backend stores the conversation with its owner, organization, and selected document identifiers. The selection can later be updated through the conversation documents endpoint. This setting acts as the retrieval boundary for questions asked in the conversation.
+
+\subsection{Ask a question}
+\textbf{Primary actor:} authenticated user. The user submits a message to an authorized conversation. The backend stores the question, loads the conversation history, retrieves the most relevant chunks from the selected documents, and invokes the answer service. The assistant response and citation metadata are stored as a message and returned to the client. The client renders both the response and its source references in the conversation view.
+
+\subsection{Restore a session}
+When the client starts with a token in browser storage, it requests the current-user endpoint. A valid token restores the authenticated workspace. An invalid token is removed from local storage and the user is returned to the sign-in flow. The backend uses the token subject to resolve the account for protected endpoints.
+
+\section{Message Processing Sequence}
+The question-answer workflow is deliberately performed in distinct stages:
+\begin{enumerate}
+  \item Resolve the requested conversation under the authenticated user and organization.
+  \item Persist the user's question and load the ordered messages already associated with the conversation.
+  \item Read the conversation's document selection and query each selected document within the organization boundary.
+  \item Filter and rank returned chunks, retaining at most five passages for the response context.
+  \item Build a prompt from the question, history, and evidence passages, then call Gemini when configured.
+  \item If demo-mode generation is unavailable, compose a clearly labeled response from retrieved excerpts.
+  \item Persist the assistant response and structured citation metadata, then return the message to the client.
+\end{enumerate}
+
+The separation between these stages makes the data flow understandable and allows each service to evolve separately. For example, a future ranking strategy can replace the current retriever while leaving conversation persistence and the frontend message contract largely intact.
+
+\chapter{Conversation, Retrieval, and Answer Generation}
+\section{Conversation Scope}
+Each conversation stores selected document IDs. When a conversation is created or its selection is updated, the backend validates the IDs against documents available to the authenticated user and organization. Message handling looks up the conversation by conversation ID, user ID, and organization ID. Retrieval receives the current organization and only the selected document IDs. An empty selection therefore produces no document chunks; it does not silently search all organization documents.
+
+\section{Retrieval Procedure}
+For a question, the message service requests up to five chunks from the selected documents, combines results, orders them by ascending distance, and keeps the best five. Results above the configured \texttt{rag\_distance\_threshold} are discarded; its default is 0.9. In the local lexical backend, query and chunk text are tokenized into lowercase alphanumeric terms. The score is:
+\begin{lstlisting}
+distance = 1 - (number of overlapping query terms / number of query terms)
+\end{lstlisting}
+This is a simple word-overlap distance, not semantic similarity. The configured ChromaDB path uses embeddings for retrieval. Retrieval quality will therefore depend on the selected backend, source text, chunking, query wording, and threshold.
+
+\section{Grounded Answer Generation}
+The answer service assembles the current question, prior conversation history, and retrieved passages into a prompt. The prompt instructs the configured model to use supplied document context as the factual source, avoid unsupported claims, and report when evidence is insufficient. If \texttt{GEMINI\_API\_KEY} is configured, the Gemini integration calls the configured model (default: \texttt{gemini-3.5-flash-lite}).
+
+When no chunks are retrieved, the service returns a message indicating that supporting content was not found. In demo mode, if Gemini is not configured or a handled runtime error occurs, the service returns up to three retrieved excerpts, each capped at 500 characters, with an explicit \texttt{Local retrieval result} label. This fallback is a quoted retrieval result; it is not a synthesized model answer.
+
+\section{Citations}
+Citations identify the original filename and chunk index, for example \texttt{architecture.pdf\#chunk:4}. Assistant message metadata includes citation text, document ID, filename, chunk index, and retrieval distance. These references provide passage-level traceability within the index; the current implementation does not promise page- or slide-level navigation.
+
+\chapter{Authentication and Data Isolation}
+\section{Authentication Flow}
+Passwords are hashed with Argon2 and only the hash is stored. On login, the backend verifies the password and issues a signed JWT with an expiration time; the default token duration is 30 minutes. Protected routes decode the bearer token and look up its associated user. On page restoration, the frontend calls \texttt{/auth/me}; an invalid session is cleared. Sign-out removes the frontend token, but there is no server-side token revocation endpoint.
+
+\section{Authorization Boundaries}
+Users, documents, and conversations carry organization identifiers. Document listing filters by authenticated user and organization. Conversation access filters by conversation ID, user ID, and organization ID. Selected chat documents are validated against available documents, and retrieval filters by organization and selected document IDs. These checks are implemented in the application services and route dependencies.
+
+\section{Security Design}
+The application applies password hashing and signed bearer-token authentication at the account boundary. Resource access also checks ownership and organization scope. The conversation's selected document IDs are passed into retrieval, so source selection is enforced as part of the question-answer path rather than being only a frontend display preference. These controls are implemented across route dependencies and service queries.
+
+\chapter{API and Technology Stack}
+\section{API Overview}
+\begin{table}[H]
+\centering\small
+\caption{Principal API endpoints}
+\begin{tabularx}{\textwidth}{@{}l l c Y@{}}
+\toprule
+Method & Endpoint & Auth. & Description \\
+\midrule
+POST & \texttt{/auth/register} & No & Create an account and initial organization. \\
+POST & \texttt{/auth/login} & No & Verify credentials and issue a token. \\
+GET & \texttt{/auth/me} & Yes & Return the authenticated user. \\
+GET & \texttt{/auth/my-organization} & Yes & Return the user's organization. \\
+GET & \texttt{/documents} & Yes & List the current user's documents. \\
+POST & \texttt{/documents/upload} & Yes & Upload and queue a document. \\
+POST & \texttt{/conversations} & Yes & Create a conversation with selected document IDs. \\
+GET & \texttt{/conversations} & Yes & List the current user's conversations. \\
+PUT & \texttt{/conversations/\{id\}/documents} & Yes & Update a chat's selected documents. \\
+POST & \texttt{/conversations/\{id\}/messages} & Yes & Add a question and generate an answer. \\
+GET & \texttt{/conversations/\{id\}/messages} & Yes & Read an authorized conversation history. \\
+GET & \texttt{/health} & No & Return a basic API health response. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Technology Stack}
+\begin{table}[H]
+\centering\small
+\caption{Technology choices in the repository}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+Layer & Technologies \\
+\midrule
+Frontend & React, TypeScript, Vite, CSS \\
+API & Python, FastAPI, Pydantic \\
+ORM and migrations & SQLAlchemy, Alembic \\
+Demo database & SQLite \\
+Configurable database & PostgreSQL through SQLAlchemy and psycopg2 \\
+Demo retrieval & JSON-backed lexical retrieval \\
+Configurable retrieval & ChromaDB, Sentence Transformers (\texttt{all-MiniLM-L6-v2}) \\
+Document extraction & pypdf, python-docx, python-pptx, UTF-8 text reader \\
+Answer generation & Google GenAI SDK and configured Gemini model \\
+Password and tokens & Argon2 hashing, JWT bearer tokens via python-jose \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Configuration and Local Operation}
+Backend settings define the demo-mode flag, JWT configuration, database connection, document storage directory, Chroma storage directory, retrieval threshold, Gemini key, and model name. Demo mode defaults to enabled and selects a SQLite database. The README gives a local startup flow for Uvicorn and Vite. The frontend uses npm scripts for development and production build. Environment example files show the configuration variables expected by the application.
+
+For a local demonstration, the sequence is to install backend requirements in a virtual environment, start the FastAPI application, install frontend dependencies, start the Vite development server, and open the local browser address. The user can register, upload a machine-readable sample, create a chat, select that sample, and ask a question grounded in its contents. Adding a Gemini key enables generated responses; without one, the demo path displays retrieved excerpts with a local-retrieval label.
+
+\section{Frontend Interaction Design}
+The primary navigation separates the knowledge base from conversations. The knowledge base presents uploaded files and their processing state, helping the user distinguish files that are available for retrieval from files still being processed. The conversation view groups the question and answer history and exposes the selected-document control close to the chat workflow. Citations accompany assistant responses so that users can identify which file and passage informed the answer.
+
+The interface uses a dark forest navigation rail, lime accents, and warm neutral content surfaces. Responsive CSS rules support smaller viewport widths. The frontend keeps authentication state in browser storage and includes the bearer token in requests. User-facing state is managed in the React application; the backend remains responsible for enforcing ownership and organization checks.
+
+\chapter{Implementation Details}
+\section{Backend Module Organization}
+The backend's API package contains route modules for authentication, documents, conversations, and messages. The core package provides application settings, security helpers, document configuration, and processing statuses. Database setup and dependency injection are separated into the database package. SQLAlchemy models and Pydantic schemas define the persisted entities and API data shapes. Service modules implement operations such as extraction, chunking, indexing, retrieval, answer generation, and message creation.
+
+This arrangement allows the route layer to validate HTTP requests and delegate work to services. For example, a message route can obtain the authenticated user and conversation, then call message-service logic to retrieve evidence and persist the answer. The document processor can be invoked after upload to update processing records independently from the response-generation code.
+
+\section{Authentication and Authorization Implementation}
+The registration route creates an account using an Argon2 hash and associates it with a newly created organization. Login verifies a supplied password against the stored hash and returns a signed JWT. Authentication dependencies decode the token and use its identity to load the current user. The frontend restores sessions by validating the stored token against the API.
+
+Authorization checks are repeated at resource boundaries. The document list is filtered by the current user and organization; conversation queries include the owner and organization; document IDs selected for a conversation are checked against documents accessible to the user; and retrieval receives the organization and selected document identifiers. This approach ensures that a broad search result cannot accidentally become the context for a chat whose document selection is empty or narrower.
+
+\section{Document Processing Implementation}
+The uploaded file is stored under a generated UUID filename to avoid relying on the client-provided filename as a storage path. The original filename remains available as display metadata. Extraction is selected by the document's file type. The chunker normalizes whitespace and returns a list of overlapping text segments. The vector service stores each segment along with metadata used by retrieval and citation formatting.
+
+Processing state is represented both on the document and in a processing record. At the start of processing, the record stores a start time and the document is marked as processing. Successful indexing stores the number of chunks and completion time. If processing raises an exception, the records receive failed status and the processing record stores the error text and completion time. This provides a useful basis for displaying state and diagnosing failures in the development environment.
+
+\section{Retrieval Implementation}
+The retrieval service adapts raw results from the configured store into a consistent list of dictionaries. Each result includes its document ID, organization ID, chunk index, optional filename, content, distance, and citation string. The formatter applies the configured distance threshold. Multi-document retrieval queries the selected IDs individually, merges candidates, sorts by distance, and truncates the result list to the requested count.
+
+This normalization keeps the answer service independent from the internal response format of the underlying retrieval backend. It also ensures the citation metadata passed into message persistence is derived from the same ranked passages used as model context.
+
+\section{Answer Service Implementation}
+The answer service first handles the no-evidence condition and returns a direct message when retrieval finds no supporting text. With evidence, it constructs context blocks that pair citation strings with chunk content. Previous messages are represented with their role and text so follow-up questions can refer to prior turns. Prompt rules ask the model to use the supplied passages as its factual source and to describe insufficient support when appropriate.
+
+The local answer path is intentionally distinct from generation. It formats up to three retrieved passages, truncates each passage, and labels the output as a local retrieval result. This distinction is reflected in application behavior so a demonstration without a model credential does not present excerpts as though they were a synthesized answer.
+
+\section{Frontend-Backend Contract}
+The frontend uses JSON for account, conversation, and message operations and multipart form upload for documents. Protected calls include a bearer token. API responses provide identifiers and status information for documents and conversations; message responses include content and citation metadata. This contract allows the frontend to update a document status, open a conversation, send a question, and render a response without direct access to the database or retrieval store.
+
+\chapter{User Interface and Demonstration}
+The frontend includes registration and login, a workspace overview, a knowledge base view with document statuses, a chat list, a per-chat document selector, a message area with citations, and account/logout controls. The visual theme uses a dark forest navigation rail, lime accents, warm neutral page surfaces, and responsive layout rules.
+
+The repository README describes local startup using a Python environment for the backend and npm for the frontend. The default demo setup uses SQLite and local lexical retrieval, so PostgreSQL, ChromaDB, and a Gemini key are not required for the basic flow. A Gemini key can be configured for generated grounded responses. With production-oriented settings, demo mode can be disabled and PostgreSQL/Chroma settings supplied. Exact commands vary by operating system; consult the repository README and environment example files for the current setup.
+
+Suggested demonstration sequence:
+\begin{enumerate}
+  \item Register or sign in and show the account state.
+  \item Upload a short, machine-readable technical document and show its processing status.
+  \item Create a conversation and select the uploaded document.
+  \item Ask a question whose answer is present in the source and inspect the citation.
+  \item Optionally show the effect of an empty document selection and explain the local retrieval fallback if Gemini is not configured.
+\end{enumerate}
+
+\chapter{Verification Status}
+The repository includes backend tests covering account registration, duplicate registration, login, invalid credentials, authentication requirements, user information, organization access, citation formatting, document-level retrieval isolation, and unrelated-query filtering. The frontend defines a Vite production build command (\texttt{npm run build}). Together, these checks cover key paths through the authentication, access-control, and retrieval workflows.
+
+\chapter{Project Outcomes and Discussion}
+\section{Implemented Outcomes}
+The completed codebase connects the main parts of a document-grounded assistant in a usable workflow: account creation, document upload, asynchronous indexing, conversation setup, source selection, question submission, evidence retrieval, answer generation, and citation display. Users can see document processing state and return to prior conversation messages. The backend stores citation data alongside assistant messages, so evidence references form part of the persisted conversation record.
+
+The project also provides two operating paths. A lightweight local configuration makes the application demonstrable with SQLite and lexical retrieval. A service-configured path uses PostgreSQL, ChromaDB embeddings, and Gemini when those integrations are configured. This design supports incremental development: core workflows can be exercised locally, while retrieval and generation services can be enabled as deployment resources become available.
+
+\section{Architectural Decisions}
+One important decision is to maintain separate relational and retrieval stores. SQL tables hold users, documents, conversations, messages, and workflow state, where structured queries and referential associations are useful. The retrieval collection holds text chunks and their metadata, where similarity search is the primary operation. Document and organization identifiers connect the two stores without requiring the application to place every chunk in the relational message history.
+
+A second decision is to associate source selection with a conversation. This makes the evidence boundary persistent and visible across multiple turns. It also avoids implicitly searching every uploaded document for every question, which could produce irrelevant material or violate the user's intended context. A third decision is to preserve citation metadata with each answer. Persisted citations mean a conversation can display the sources that were used when the answer was created, even if a later retrieval configuration changes.
+
+\section{Trade-Offs}
+The local lexical approach favors ease of setup and transparency. Its score can be understood in terms of overlapping terms, and it avoids loading an embedding model for a basic demonstration. The trade-off is that lexical matching is sensitive to vocabulary and wording. The ChromaDB embedding path can capture semantic similarity, but it introduces additional dependencies, model loading, persistent vector storage, and configuration requirements.
+
+Character-based chunks are similarly straightforward and produce bounded units for indexing. Overlap helps retain nearby context, but a fixed character limit may split a table, heading, or logical procedure. Structure-aware extraction and chunking could preserve richer technical relationships. Filename-and-chunk citations are easy to generate from current metadata, while page- or slide-aware citations require carrying source location through extraction, chunking, indexing, and response rendering.
+
+\section{Evaluation Opportunities}
+The codebase's current tests focus on important functional and isolation properties. A broader evaluation could define a representative set of technical questions and expected source passages. Retrieval could be scored by whether the expected passage appears among the top results, while response review could assess factual support, completeness, and citation correctness. The same question set could compare local lexical retrieval with embedding retrieval under different thresholds and chunk sizes.
+
+Operational evaluation could record upload processing time, retrieval latency, model response time, and resource use for a fixed collection of documents. Usability evaluation could ask engineering students or practitioners to complete common tasks, such as locating a configuration value or summarizing a procedure, and observe task completion and confidence in the displayed citations. These forms of evaluation would add evidence about practical quality beyond implementation coverage.
+
+\chapter{Limitations and Future Work}
+\section{Current Limitations}
+\begin{enumerate}
+  \item Local lexical retrieval depends on word overlap and may miss synonyms or conceptually related passages.
+  \item Extraction does not include OCR for scanned PDFs or image content.
+  \item Fixed character chunking is not aware of document structure such as headings, tables, pages, or slides.
+  \item Gemini requires a valid key, network access, quota, and model availability.
+  \item The local fallback returns excerpts rather than synthesizing a complete answer.
+  \item JSON-backed local retrieval is intended for demonstration, not as a production multi-process vector service.
+  \item Registration creates a new organization; shared membership and invitations are not implemented.
+  \item Sign-out clears the local token but does not revoke a token already issued by the server.
+  \item Production deployment, monitoring, backups, rate limiting, and an independent security review are not established by the repository alone.
+  \item No retrieval benchmark, latency study, answer evaluation, or user study is included.
+\end{enumerate}
+
+\section{Future Enhancements}
+Future work can add organization invitations and role management; document deletion, replacement, retry, and re-indexing controls; OCR for scanned files; semantic or hybrid retrieval evaluated on representative questions; document-structure-aware chunking; page- and slide-level citations; automated checks for relevance, groundedness, and citation correctness; production monitoring, audit logging, rate limits, backup procedures, and secret management; and usability sessions with engineering users. Session management can also be reviewed for secure cookie handling and server-side revocation in a deployed environment.
+
+\chapter{Conclusion}
+ResolveAI implements an end-to-end document question-answering workflow. Authenticated users upload technical files; the backend extracts and indexes their text; users create conversations with explicit document selections; and retrieval is constrained to those selections. When configured, Gemini generates responses using retrieved evidence, with citations to the source filename and chunk. A local demonstration mode provides clearly labeled excerpts when generated answers are unavailable.
+
+The project brings together frontend development, API design, data modeling, authentication, document processing, information retrieval, and language-model integration. Its key contribution is the explicit per-conversation evidence boundary combined with source traceability. Semantic retrieval quality, OCR, shared organization management, production operations, and empirical evaluation remain areas for future development.
+
+\appendix
+\chapter{Repository Guide}
+The main implementation is organized as follows:
+\begin{itemize}
+  \item \texttt{backend/app/api/}: authentication, document, conversation, and message routes.
+  \item \texttt{backend/app/models/}: SQLAlchemy persistence models.
+  \item \texttt{backend/app/schemas/}: request and response schemas.
+  \item \texttt{backend/app/services/}: extraction, chunking, document processing, retrieval, answer generation, and business services.
+  \item \texttt{backend/app/core/}: settings, authentication/security helpers, and document status/configuration.
+  \item \texttt{backend/alembic/}: database migration environment and revisions.
+  \item \texttt{backend/tests/}: backend automated tests.
+  \item \texttt{frontend/src/}: React application, styles, and assets.
+\end{itemize}
+
+\chapter{Configuration Notes}
+Configuration is defined in the backend settings module and environment examples. Demo mode defaults to enabled. Notable settings include the database URL override, PostgreSQL connection values, document and Chroma storage paths, RAG distance threshold, Gemini API key and model, and Gemini request timeout. Keep credentials and production secrets outside the source tree and replace development defaults before any shared deployment.
+
+\end{document}
